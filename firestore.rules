@@ -1,0 +1,37 @@
+rules_version = '2';
+// Regras de segurança do Cloud Firestore para o Elemental Clash.
+// Publique em: Firebase Console > Firestore Database > Regras.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /rooms/{code} {
+      // Qualquer jogador autenticado (anônimo) pode ler uma sala.
+      // As cartas escolhidas NÃO ficam expostas: na fase de escolha só
+      // existe o hash SHA-256 (commit-reveal).
+      allow read: if request.auth != null;
+
+      // Só cria a sala quem se declara host e entra como único jogador.
+      allow create: if request.auth != null
+        && request.resource.data.hostId == request.auth.uid
+        && request.resource.data.playerIds == [request.auth.uid]
+        && request.resource.data.status == 'waiting';
+
+      // Atualizações:
+      //  (a) jogadores da sala podem atualizar o estado da partida;
+      //  (b) um segundo usuário pode ENTRAR numa sala em espera.
+      allow update: if request.auth != null && (
+        request.auth.uid in resource.data.playerIds
+        || (
+          resource.data.status == 'waiting'
+          && resource.data.guestId == null
+          && request.resource.data.guestId == request.auth.uid
+          && request.resource.data.playerIds == [resource.data.hostId, request.auth.uid]
+        )
+      );
+
+      // Só o host apaga a sala (quando sai antes de alguém entrar).
+      allow delete: if request.auth != null
+        && resource.data.hostId == request.auth.uid;
+    }
+  }
+}
