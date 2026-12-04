@@ -27,6 +27,11 @@ class RoomService {
   final FirebaseFirestore _db;
   final Random _random = Random.secure();
 
+  /// UID fixo do oponente controlado pela máquina (partida local contra o bot).
+  /// As regras do Firestore já permitem que o host escreva na sala inteira.
+  static const botUid = 'bot';
+  static const botName = 'Máquina 🤖';
+
   static const _codeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sem O/0/I/1
   static const _codeLength = 4;
   static const _maxLogLines = 8;

@@ -162,20 +162,29 @@ flutter test
 
 ---
 
-## 5. Roteiro de apoio para a apresentação
+## 5. Como rodar
 
-### Estado multiplayer compartilhado
-- **Uma única fonte da verdade:** o documento `rooms/{código}` no Firestore. Os dois apps só **leem** esse documento por stream (`snapshots()`) e **escrevem** por transação. Nenhum cliente guarda o estado oficial localmente.
-- **Consistência:** cada ação (entrar, confirmar, revelar, revanche, sair) roda em `runTransaction`, que lê, valida (status, fase, rodada, se já jogou) e escreve de forma atômica. Em conflito, o Firestore repete a transação com o dado mais novo. Por isso só **uma** transação consegue resolver cada rodada.
-- **Segredo sem servidor:** o esquema *commit-reveal* com SHA-256 + salt. O oponente vê que você confirmou, mas não qual carta. Na revelação, o hash prova que ninguém trocou de carta.
-- **Identidade:** o UID do login anônimo identifica cada instância e é usado nas regras de segurança e no Crashlytics (`setUserIdentifier`).
-- **Limitações conhecidas** (bom mencionar): se o app for fechado entre confirmar e revelar, o salt se perde, e o jogador pode sair da sala (desistência). Sem Realtime Database, também não há detecção automática de desconexão (`onDisconnect`).
+O projeto já vem configurado para o Firebase (`lib/firebase_options.dart` e `android/app/google-services.json`), então **não é preciso** fazer login no Firebase nem rodar o `flutterfire configure` para só jogar.
 
-### Crash x Erro Não Fatal x Log
-| | Como acontece no código | O que o console mostra |
-|---|---|---|
-| **Crash (fatal)** | `FirebaseCrashlytics.instance.crash()` no painel de debug; erros do framework via `recordFlutterFatalError`; erros assíncronos não tratados via `PlatformDispatcher` (`fatal: true`) | Aba **Crashes**: stack trace, dispositivo/SO, versão do app, % de usuários sem crash, chaves e logs anteriores. O crash nativo encerra o app e o relatório só sobe **na próxima abertura**. |
-| **Erro Não Fatal** | `recordError(e, stack, fatal: false)` no `CrashlyticsService.recordNonFatal`, usado em falhas de rede/transação e no botão de teste | Aba **Non-fatals**: o mesmo nível de detalhe (stack trace, `reason`, chaves como `room_id`, `round`, `round_phase`, `my_hp`), mas o app **continua rodando**. Erros esperados de regra (sala cheia, código inválido) viram só log, sem relatório. |
-| **Evento / Log (breadcrumb)** | `FirebaseCrashlytics.instance.log("Sala criada: K9P2")` em criar sala, entrar, confirmar carta, resolver rodada e finalizar | Não gera relatório sozinho. Aparece na aba **Logs** de um crash ou erro, em ordem cronológica, e mostra **o que o jogador fez antes do problema**. |
+### Pré-requisitos
+- [Git](https://git-scm.com)
+- [Flutter SDK](https://docs.flutter.dev/get-started/install) estável (Dart ≥ 3.6), com o `flutter` no PATH
+- [Android Studio](https://developer.android.com/studio), com o Android SDK e um emulador, **ou** um celular Android com a depuração USB ligada
+- Conexão com a internet, porque o estado do jogo fica no Firestore
 
-**Demonstração sugerida:** jogue 2–3 rodadas → abra o 🐞 → "Erro não fatal" → "Crash fatal" → reabra o app → mostre no console o evento com as chaves `room_id`/`round` e a trilha de logs ("Sala criada…", "Carta confirmada…", "Rodada 2 resolvida…").
+### Passo a passo
+```bash
+git clone https://github.com/pedrolyra18/elemental-clash.git
+cd elemental-clash
+flutter doctor      # confere se Flutter e Android estão certos
+flutter pub get     # baixa as dependências
+flutter test        # opcional: roda os testes das regras do jogo
+flutter run         # precisa de um emulador ou celular conectado
+```
+
+Na primeira execução o Gradle baixa as dependências do Android, e a compilação leva alguns minutos.
+
+### Modos de jogo
+- **Contra a máquina:** um único dispositivo basta. Na tela inicial, toque em **Jogar contra a Máquina**.
+- **Contra outra pessoa:** são necessários dois dispositivos. Um jogador toca em **Criar Sala** e o outro entra em **Entrar na Sala** com o código de 4 caracteres.
+

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "572930907899",
+    "project_id": "elemental-clash-81b89",
+    "storage_bucket": "elemental-clash-81b89.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:572930907899:android:3def272b411e57c2919a5e",
+        "android_client_info": {
+          "package_name": "com.example.elemental_clash"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCRllcZ0ga5vaH-JcoTtgazRa6gBWnXr0o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

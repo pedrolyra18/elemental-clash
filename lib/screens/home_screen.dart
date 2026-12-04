@@ -37,6 +37,11 @@ class _HomeScreenState extends State<HomeScreen> {
     if (ok && mounted) _openGame();
   }
 
+  Future<void> _playBot(GameController game) async {
+    final ok = await game.createBotRoom(_nameCtrl.text);
+    if (ok && mounted) _openGame();
+  }
+
   void _openGame() {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GameScreen()));
   }
@@ -98,6 +103,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     onPressed: game.busy || game.uid == null ? null : () => _create(game),
                     icon: const Icon(Icons.add_circle_outline),
                     label: const Text('Criar Sala'),
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.tonalIcon(
+                    onPressed: game.busy || game.uid == null ? null : () => _playBot(game),
+                    icon: const Icon(Icons.smart_toy_outlined),
+                    label: const Text('Jogar contra a Máquina'),
                     style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                   ),
                   const Padding(

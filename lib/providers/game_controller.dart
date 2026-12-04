@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
@@ -14,6 +15,14 @@ class _Secret {
   const _Secret(this.card, this.salt);
   final CardType card;
   final String salt;
+}
+
+/// Carta e salt do bot numa rodada específica.
+class _BotPick {
+  const _BotPick(this.code, this.round, this.secret);
+  final String code;
+  final int round;
+  final _Secret secret;
 }
 
 /// Único ChangeNotifier do app (Provider). Faz a ponte entre o stream do
@@ -48,6 +57,14 @@ class GameController extends ChangeNotifier {
   StreamSubscription<Room?>? _sub;
   final Map<String, _Secret> _secrets = {}; // chave: "CODE#round"
   bool _revealInFlight = false;
+
+  // Partida contra a máquina.
+  bool _vsBot = false;
+  bool _botBusy = false;
+  _BotPick? _botPick;
+  final Random _botRandom = Random();
+
+  bool get vsBot => _vsBot;
 
   // ---------------------------------------------------------------------------
   // Getters de conveniência para a UI
@@ -123,8 +140,23 @@ class GameController extends ChangeNotifier {
     });
   }
 
+  /// Cria uma sala e já coloca a máquina como segundo jogador.
+  Future<bool> createBotRoom(String name) async {
+    if (uid == null) return false;
+    return _guard('create_bot_room', () async {
+      playerName = _cleanName(name);
+      final code = await _rooms.createRoom(uid: uid!, name: playerName);
+      await _rooms.joinRoom(code: code, uid: RoomService.botUid, name: RoomService.botName);
+      await _crash.log('Sala contra a máquina criada: $code');
+      _vsBot = true;
+      _botPick = null;
+      _listen(code);
+    });
+  }
+
   void _listen(String code) {
     _sub?.cancel();
+    if (!_vsBot) _botPick = null;
     roomCode = code;
     room = null;
     selectedIndex = null;
@@ -178,7 +210,84 @@ class GameController extends ChangeNotifier {
     }
 
     _maybeReveal(next);
+    _botAct(next);
     notifyListeners();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Bot (oponente local, escolhe cartas aleatórias)
+  // ---------------------------------------------------------------------------
+
+  /// Faz a jogada do bot conforme o estado da sala: confirma uma carta
+  /// aleatória da mão, revela quando chega a fase `revealing` e pede revanche
+  /// depois que o jogador pediu.
+  Future<void> _botAct(Room r) async {
+    if (!_vsBot || _botBusy || uid == null) return;
+    const bot = RoomService.botUid;
+    if (!r.playerIds.contains(bot)) return;
+
+    Future<void> Function()? action;
+
+    if (r.isPlaying && r.phase == RoundPhase.choosing && !r.commits.containsKey(bot)) {
+      action = () async {
+        // Pequena pausa para parecer que a máquina "pensa".
+        await Future<void>.delayed(Duration(milliseconds: 600 + _botRandom.nextInt(900)));
+        final cur = room;
+        if (!_vsBot ||
+            cur == null ||
+            cur.code != r.code ||
+            !cur.isPlaying ||
+            cur.phase != RoundPhase.choosing ||
+            cur.commits.containsKey(bot)) {
+          return;
+        }
+        final hand = cur.players[bot]!.hand;
+        final card = hand[_botRandom.nextInt(hand.length)];
+        final salt = _rooms.newSalt();
+        _botPick = _BotPick(cur.code, cur.round, _Secret(card, salt));
+        final hash = RoomService.commitHash(
+            code: cur.code, round: cur.round, uid: bot, card: card, salt: salt);
+        await _rooms.commitCard(code: cur.code, uid: bot, round: cur.round, hash: hash);
+        await _crash.log('Bot confirmou carta na rodada ${cur.round}');
+      };
+    } else if (r.isPlaying &&
+        r.phase == RoundPhase.revealing &&
+        r.commits.containsKey(bot) &&
+        !r.revealedIds.contains(bot)) {
+      final pick = _botPick;
+      if (pick == null || pick.code != r.code || pick.round != r.round) return;
+      action = () async {
+        await _rooms.revealCard(
+          code: r.code,
+          uid: bot,
+          round: r.round,
+          card: pick.secret.card,
+          salt: pick.secret.salt,
+        );
+      };
+    } else if (r.isFinished &&
+        r.rematch.contains(uid) &&
+        !r.rematch.contains(bot) &&
+        r.leftIds.isEmpty) {
+      action = () => _rooms.requestRematch(code: r.code, uid: bot);
+    }
+
+    if (action == null) return;
+
+    _botBusy = true;
+    var failed = false;
+    try {
+      await action();
+    } catch (e, s) {
+      failed = true;
+      await _crash.recordNonFatal(e, s,
+          reason: 'bot_action_failed', keys: {'room_id': r.code, 'round': r.round});
+    } finally {
+      _botBusy = false;
+    }
+    // O snapshot pode ter chegado enquanto o bot estava ocupado: reavalia.
+    final cur = room;
+    if (!failed && _vsBot && cur != null) _botAct(cur);
   }
 
   // ---------------------------------------------------------------------------
@@ -271,6 +380,8 @@ class GameController extends ChangeNotifier {
 
   Future<void> leaveRoom() async {
     final code = roomCode;
+    _vsBot = false;
+    _botPick = null;
     await _sub?.cancel();
     _sub = null;
     room = null;
