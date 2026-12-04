@@ -200,6 +200,22 @@ class _MatchView extends StatelessWidget {
           label: Text(game.iCommitted ? 'Carta confirmada' : 'Confirmar carta'),
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
         ),
+        const SizedBox(height: 8),
+        // Equivalente ao "Test Crash" do Firebase: derruba o app de verdade
+        // (crash fatal nativo). O relatório é enviado na próxima abertura.
+        OutlinedButton.icon(
+          onPressed: () async {
+            await game.crash.log('Test Crash acionado na rodada ${room.round} da sala ${room.code}');
+            game.crash.forceCrash();
+          },
+          icon: const Icon(Icons.bug_report_outlined),
+          label: const Text('Test Crash'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(44),
+            foregroundColor: Colors.redAccent,
+            side: const BorderSide(color: Colors.redAccent),
+          ),
+        ),
         if (game.errorMessage != null) ...[
           const SizedBox(height: 12),
           Text(game.errorMessage!, style: const TextStyle(color: Colors.redAccent)),

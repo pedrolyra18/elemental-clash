@@ -2,6 +2,11 @@
 
 Jogo mobile multiplayer para 2 jogadores, com sincronização em tempo real via **Cloud Firestore**, identificação via **Firebase Anonymous Auth** e observabilidade via **Firebase Crashlytics**. Tudo cabe no plano gratuito **Spark**, sem servidor próprio e sem Cloud Functions.
 
+## Integrantes
+- Rodrigo Marques
+- Pedro Marques
+- Noam Coelho
+
 ---
 
 ## 1. O jogo e a arquitetura

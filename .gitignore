@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Cache do Gradle de referencia
+android_config/.gradle/
